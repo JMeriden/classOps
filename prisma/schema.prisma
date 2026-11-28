@@ -364,6 +364,7 @@ model Assistant {
   officeHours         OfficeHourSession[]
   incidents           LateIncident[]
   payCalcs            PayCalculation[]
+  payDeductions       PayDeduction[]
   quizPreps           QuizPrep[]
   reportsSent         ParentReportLog[]
   responsibleSessions ClassSession[]               @relation("SessionResponsible")
@@ -818,7 +819,9 @@ model PayCalculation {
   officeHoursBonus   Decimal       @map("office_hours_bonus") @db.Decimal(10, 2)
   vacationDeduction  Decimal       @default(0) @map("vacation_deduction") @db.Decimal(10, 2)
   coverageAdjustment Decimal       @default(0) @map("coverage_adjustment") @db.Decimal(10, 2)
-  manualAdjustment   Decimal       @default(0) @map("manual_adjustment") @db.Decimal(10, 2)
+  // Sum of the month's (not removed) PayDeduction rows — admin-logged fines with a reason.
+  otherDeductions    Decimal       @default(0) @map("other_deductions") @db.Decimal(10, 2)
+  manualAdjustment  Decimal       @default(0) @map("manual_adjustment") @db.Decimal(10, 2)
   adjustmentNote     String?       @map("adjustment_note")
   total              Decimal       @db.Decimal(10, 2)
   status             PayCalcStatus @default(pending)
@@ -830,6 +833,28 @@ model PayCalculation {
   @@unique([payPeriodId, assistantId])
   @@index([assistantId])
   @@map("pay_calculations")
+}
+
+// Admin-logged deduction with a reason, added any time during the month (e.g. "late to
+// class", "missed meeting"). Billed in the month of `date`. Never hard-deleted: removing
+// sets removedAt so the history keeps the full trail.
+model PayDeduction {
+  id          String    @id @default(uuid())
+  operationId String    @map("operation_id")
+  assistantId String    @map("assistant_id")
+  amount      Decimal   @db.Decimal(10, 2)
+  reason      String
+  date        DateTime  @db.Date
+  createdById String?   @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  removedAt   DateTime? @map("removed_at") @db.Timestamptz(6)
+  removedById String?   @map("removed_by_id")
+
+  assistant Assistant @relation(fields: [assistantId], references: [id])
+
+  @@index([operationId, date])
+  @@index([assistantId, date])
+  @@map("pay_deductions")
 }
 
 // ----------------------------------------------------------------------------

@@ -72,6 +72,7 @@ export async function refreshUnsentPay(assistantId: string, month: number, year:
       vacationDeduction: c.vacationDeduction,
       officeHoursBonus: c.officeHoursBonus,
       coverageAdjustment: c.coverageAdjustment,
+      otherDeductions: c.otherDeductions,
       total: payTotal(c, Number(calc.manualAdjustment)),
     },
   });

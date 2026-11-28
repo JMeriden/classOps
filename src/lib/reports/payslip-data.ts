@@ -6,6 +6,7 @@ import { resolveConfigFor } from "@/lib/operation";
 import { cairoMonthWindow, formatCairo } from "@/lib/datetime";
 import { INCIDENT_LABEL, incidentDoneTimes, lateBy } from "@/lib/incident-done";
 import { perIncidentCharge } from "@/lib/incident-deductions";
+import { monthWindow } from "@/lib/pay";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -126,6 +127,7 @@ export async function buildPayslipData(calcId: string, operationId: string): Pro
       baseSalary: true,
       lateDeductions: true,
       vacationDeduction: true,
+      otherDeductions: true,
       officeHoursBonus: true,
       coverageAdjustment: true,
       manualAdjustment: true,
@@ -149,6 +151,23 @@ export async function buildPayslipData(calcId: string, operationId: string): Pro
   ];
   if (n(calc.vacationDeduction) !== 0) {
     lines.push({ label: "School vacation", amount: -n(calc.vacationDeduction) });
+  }
+  if (n(calc.otherDeductions) !== 0) {
+    const { start, end } = monthWindow(calc.payPeriod.month, calc.payPeriod.year);
+    const items = await prisma.payDeduction.findMany({
+      where: { assistantId: calc.assistantId, removedAt: null, date: { gte: start, lt: end } },
+      orderBy: { date: "asc" },
+      select: { date: true, amount: true, reason: true },
+    });
+    const d = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    for (const it of items) {
+      lines.push({ label: `Deduction (${d.format(it.date)})`, amount: -n(it.amount), note: it.reason });
+    }
+    // Payslip was calculated before a later change — keep the stored total consistent.
+    const listed = items.reduce((s, it) => s + n(it.amount), 0);
+    if (Math.abs(listed - n(calc.otherDeductions)) > 0.001) {
+      lines.push({ label: "Other deductions (adjustment)", amount: listed - n(calc.otherDeductions) });
+    }
   }
   if (n(calc.manualAdjustment) !== 0) {
     lines.push({ label: "Manual adjustment", amount: n(calc.manualAdjustment), note: calc.adjustmentNote ?? undefined });

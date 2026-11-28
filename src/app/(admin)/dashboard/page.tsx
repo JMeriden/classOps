@@ -9,6 +9,7 @@ import { approveOfficeHour, rejectOfficeHour } from "@/actions/office-hours";
 import { currentOperationId } from "@/lib/operation";
 import { cairoMonthWindow } from "@/lib/datetime";
 import { IncidentsPanel, type IncidentFilters } from "./incidents-panel";
+import { DeductionsPanel, type DeductionFilters } from "./deductions-panel";
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
@@ -22,7 +23,7 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<IncidentFilters>;
+  searchParams: Promise<IncidentFilters & DeductionFilters>;
 }) {
   const sp = await searchParams;
   const user = await requireRole("admin", "teacher");
@@ -199,6 +200,8 @@ export default async function DashboardPage({
           </ul>
         </section>
       )}
+
+      {isAdmin && <DeductionsPanel operationId={operationId} sp={sp} />}
 
       {isAdmin && <IncidentsPanel operationId={operationId} sp={sp} />}
 

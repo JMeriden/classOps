@@ -53,7 +53,7 @@ export default async function AssistantPayDetailPage({
   const { start, end } = monthWindow(month, year);
   const incWin = cairoMonthWindow(month, year);
 
-  const [incidents, officeHours, coveredFor, coveredBy, classes, live] = await Promise.all([
+  const [incidents, officeHours, coveredFor, coveredBy, classes, live, deductions] = await Promise.all([
     prisma.lateIncident.findMany({
       where: { assistantId, deadline: { gte: incWin.start, lt: incWin.end } },
       orderBy: { deadline: "asc" },
@@ -91,6 +91,11 @@ export default async function AssistantPayDetailPage({
     }),
     paidClasses(assistantId, month, year),
     computePayComponents(assistantId, month, year),
+    prisma.payDeduction.findMany({
+      where: { assistantId, removedAt: null, date: { gte: start, lt: end } },
+      orderBy: { date: "asc" },
+      select: { id: true, date: true, amount: true, reason: true },
+    }),
   ]);
 
   const charge = perIncidentCharge(
@@ -108,12 +113,15 @@ export default async function AssistantPayDetailPage({
   const waived = incidents.filter((i) => i.waived);
   const sent = calc.status === "sent";
   // Stored payslip is stale if a fine was waived/added since the last recalculation.
-  const stale = !sent && live.lateDeductions !== Number(calc.lateDeductions);
+  const stale =
+    !sent &&
+    (live.lateDeductions !== Number(calc.lateDeductions) || live.otherDeductions !== Number(calc.otherDeductions));
 
   const lines: { label: string; amount: number; note?: string }[] = [
     { label: `Base salary (${calc.classesCovered} class${calc.classesCovered === 1 ? "" : "es"})`, amount: Number(calc.baseSalary) },
     { label: "Late deductions", amount: -Number(calc.lateDeductions) },
     { label: "School vacation", amount: -Number(calc.vacationDeduction) },
+    { label: `Other deductions (${deductions.length})`, amount: -Number(calc.otherDeductions) },
     { label: "Office-hour bonus", amount: Number(calc.officeHoursBonus) },
     { label: "Coverage", amount: Number(calc.coverageAdjustment) },
     { label: "Manual adjustment", amount: Number(calc.manualAdjustment), note: calc.adjustmentNote ?? undefined },
@@ -134,8 +142,8 @@ export default async function AssistantPayDetailPage({
       {stale && (
         <div className="card flex flex-wrap items-center gap-3 border-warn bg-warn-soft px-5 py-3 text-sm">
           <span className="text-warn">
-            Fines changed since the last calculation: deductions are now {egp(live.lateDeductions)} EGP (payslip shows{" "}
-            {egp(calc.lateDeductions)}).
+            Fines or deductions changed since the last calculation: now {egp(live.lateDeductions + live.otherDeductions)} EGP
+            (payslip shows {egp(Number(calc.lateDeductions) + Number(calc.otherDeductions))}).
           </span>
           <form action={recalcPayPeriod.bind(null, periodId)} className="ml-auto">
             <button type="submit" className="btn-secondary btn-sm">Recalculate</button>
@@ -173,6 +181,23 @@ export default async function AssistantPayDetailPage({
           </p>
         )}
       </Section>
+
+      {deductions.length > 0 && (
+        <Section
+          title={`Other deductions (${deductions.length})`}
+          hint="Logged from the dashboard's Deductions panel."
+        >
+          <ul className="divide-y divide-border">
+            {deductions.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm">
+                <span className="w-28 shrink-0 font-medium tabular-nums">{dayFmt.format(d.date)}</span>
+                <span className="flex-1">{d.reason}</span>
+                <span className="tabular-nums text-danger">−{egp(d.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section
         title={`Missed tasks (${incidents.length})`}

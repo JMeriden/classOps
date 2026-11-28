@@ -642,6 +642,16 @@ CRON_SECRET=           # shared secret to protect /api/cron/* endpoints
       (teacher read-only). Moving papers does not touch fines already issued. Browser-verified with
       scripts/dev-papers.ts [clean]: claim whole class -> only the claimer fined; admin move works.
 
+    ── Admin deductions with a reason (dashboard "Deductions" panel) ──
+    • PayDeduction (migration 20261128142309_pay_deductions): assistant + amount + reason + date
+      (billed in that date's month) + createdBy; "Remove" soft-deletes (removedAt/By) so the history
+      keeps every entry, "Restore" undoes. PayCalculation.otherDeductions = the month's live sum
+      (lib/pay.computePayComponents.otherDeductions, subtracted in payTotal). actions/deductions
+      add/remove/restore refresh the unsent payslip (refreshUnsentPay); refused once that month's
+      payslip is SENT. Panel: add form + month nav + assistant filter + per-assistant totals. Shown as
+      an "Other" column on /pay/[id], a section on the assistant pay page, one line per deduction (reason
+      as note) on the payslip PDF. Separate from the pay tab's single manual adjustment. Browser-verified.
+
     ── DEFERRED to v2 (next year — user decision) ──
     Student/parent self-serve portals, in-app HW upload, dropping Google Classroom, fee/payment tracking,
     admin activity tab, automatic daily-update sending to the class WhatsApp group. Design keeps these

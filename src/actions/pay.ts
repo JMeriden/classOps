@@ -61,6 +61,7 @@ async function generateCalculations(periodId: string, month: number, year: numbe
         vacationDeduction: c.vacationDeduction,
         officeHoursBonus: c.officeHoursBonus,
         coverageAdjustment: c.coverageAdjustment,
+        otherDeductions: c.otherDeductions,
         total: payTotal(c, manual),
       },
       create: {
@@ -72,6 +73,7 @@ async function generateCalculations(periodId: string, month: number, year: numbe
         vacationDeduction: c.vacationDeduction,
         officeHoursBonus: c.officeHoursBonus,
         coverageAdjustment: c.coverageAdjustment,
+        otherDeductions: c.otherDeductions,
         manualAdjustment: 0,
         total: payTotal(c, 0),
       },
@@ -102,6 +104,7 @@ export async function setAdjustment(calcId: string, formData: FormData): Promise
       vacationDeduction: true,
       officeHoursBonus: true,
       coverageAdjustment: true,
+      otherDeductions: true,
       payPeriodId: true,
     },
   });
@@ -109,7 +112,8 @@ export async function setAdjustment(calcId: string, formData: FormData): Promise
   const total =
     Number(calc.baseSalary) -
     Number(calc.lateDeductions) -
-    Number(calc.vacationDeduction) +
+    Number(calc.vacationDeduction) -
+    Number(calc.otherDeductions) +
     Number(calc.officeHoursBonus) +
     Number(calc.coverageAdjustment) +
     amount;

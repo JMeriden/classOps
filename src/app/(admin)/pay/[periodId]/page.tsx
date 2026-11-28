@@ -75,6 +75,7 @@ export default async function PayPeriodPage({
                 <th>Base</th>
                 <th>Deductions</th>
                 <th>Vacation</th>
+                <th>Other</th>
                 <th>Office hrs</th>
                 <th>Coverage</th>
                 <th>Adjustment</th>
@@ -94,6 +95,9 @@ export default async function PayPeriodPage({
                   <td className="text-danger">-{egp(c.lateDeductions)}</td>
                   <td className={Number(c.vacationDeduction) > 0 ? "text-danger" : "text-faint"}>
                     {Number(c.vacationDeduction) > 0 ? `-${egp(c.vacationDeduction)}` : "—"}
+                  </td>
+                  <td className={Number(c.otherDeductions) > 0 ? "text-danger" : "text-faint"}>
+                    {Number(c.otherDeductions) > 0 ? `-${egp(c.otherDeductions)}` : "—"}
                   </td>
                   <td className="text-success">+{egp(c.officeHoursBonus)}</td>
                   <td className={Number(c.coverageAdjustment) < 0 ? "text-danger" : "text-success"}>

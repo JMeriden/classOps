@@ -14,6 +14,8 @@ export type PayComponents = {
   officeHoursBonus: number;
   // Net coverage: +X per session I covered for a colleague, −X per session of mine a colleague covered.
   coverageAdjustment: number;
+  // Admin-logged deductions with a reason (PayDeduction rows dated this month, not removed).
+  otherDeductions: number;
 };
 
 export function monthWindow(month: number, year: number): { start: Date; end: Date } {
@@ -95,7 +97,7 @@ export async function computePayComponents(
   // Per-assistant rate (seniority) overrides the operation default when set.
   const perClassRate =
     assistant?.perClassSalary != null ? Number(assistant.perClassSalary) : cfg.perClassSalary;
-  const [assignments, incidents, officeHours, covered, ownedCovered, vacations] = await Promise.all([
+  const [assignments, incidents, officeHours, covered, ownedCovered, vacations, other] = await Promise.all([
     paidClasses(assistantId, month, year),
     // Non-waived incidents whose deadline falls this month (Cairo calendar). Each incident
     // belongs to exactly ONE month, so last month's fines never carry into this payslip.
@@ -117,6 +119,10 @@ export async function computePayComponents(
       },
     }),
     loadVacations(assistant?.operationId ?? ""),
+    prisma.payDeduction.aggregate({
+      where: { assistantId, removedAt: null, date: inMonth },
+      _sum: { amount: true },
+    }),
   ]);
 
   // Base is prorated per class; the stored count is whole-class equivalents (e.g. 2 full
@@ -149,6 +155,7 @@ export async function computePayComponents(
     vacationDeduction,
     officeHoursBonus: officeHours * cfg.officeHourBonus,
     coverageAdjustment: (covered - ownedCovered) * cfg.coverageAdjustment,
+    otherDeductions: Number(other._sum.amount ?? 0),
   };
 }
 
@@ -156,7 +163,8 @@ export function payTotal(c: PayComponents, manualAdjustment: number): number {
   return (
     c.baseSalary -
     c.lateDeductions -
-    c.vacationDeduction +
+    c.vacationDeduction -
+    c.otherDeductions +
     c.officeHoursBonus +
     c.coverageAdjustment +
     manualAdjustment
